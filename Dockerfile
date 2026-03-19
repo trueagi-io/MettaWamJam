@@ -77,12 +77,12 @@ EXPOSE 5001
 
 WORKDIR /PeTTa/src
 
-# ENTRYPOINT ["swipl", "mwj.pl", "atomspace.metta"]  # Works with no MORK startup
-
 # LD_PRELOAD needed for MORK
 ENV LD_PRELOAD=/PeTTa/mork_ffi/target/release/libmork_ffi.so
 
 # Start swipl with mwj.pl. If user connects an atomspace, mwj.pl loads.
 # User needs to use the /PeTTa/mount directory for all file mounts.
-ENTRYPOINT ["swipl","--stack_limit=8g","-q","-s", "mwj.pl","--","../mount/atomspace.metta","mork"]
-
+# Use stateless_only as the last parm in the docker run command to
+# bypass atomspace load and run in a purely stateless mode.
+ENTRYPOINT ["swipl","--stack_limit=8g","-q","-s", "mwj.pl","--"]
+CMD ["../mount/atomspace.metta","mork"]

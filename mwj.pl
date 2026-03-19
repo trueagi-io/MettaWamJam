@@ -89,8 +89,6 @@ server(Port) :-
 %
 %   Loads a MeTTa file if one is provided as a command-line argument
 %   when the Prolog system is started. If no arguments are passed, or
-%   if the special atom `mork` is passed, no file will be loaded and
-%   execution continues without attempting to load a MeTTa script.
 %
 %   If a file path is provided as the first argument and the file exists,
 %   it attempts to load it via `load_metta_file/2`. The results of the
@@ -107,13 +105,15 @@ server(Port) :-
 :- 
    % Set relative working directory, default to .
    assertz(working_dir(".")),
+   assertz(state_mode(all)),
     
    % Check arguments passed...
    current_prolog_flag(argv, Args),
    ( Args = [] ->
-        true                                  % No arguments provided → do nothing
-   ; Args = [mork] ->
-        true                                  % Special no-op argument → do nothing
+        true
+   ; Args = [stateless_only|_] ->
+        retractall(state_mode(_)),
+        asserta(state_mode(stateless_only))   % Block stateful transactions if set
    ; Args = [File|_] ->                       % First argument is a file path
         (   exists_file(File)
         ->  file_directory_name(File, Dir),   % Extracts atomspace directory (relative)
@@ -127,6 +127,8 @@ server(Port) :-
         )
    ),
    working_dir(WorkingDir_Final),
+   state_mode(Mode),
+   format("~nmwj state mode > ~w~n", [Mode]),
    format("~nmwj working directory > ~w~n~n", WorkingDir_Final).
 
 %!  metta(+Request) is det.
@@ -144,6 +146,7 @@ server(Port) :-
 %     $ curl -X POST http://localhost:5001/metta -H 'Content-Type: text/plain' --data '!(+ 1 1)'
 %
 metta(Request) :-
+        state_mode(all),
         http_read_data(Request, Body, [to(string)]),
         format('Content-type: application/json~n~n'),
         % suppress output other than the result
@@ -179,7 +182,7 @@ metta_stateless(Request) :-
         ['--stack-limit=2g', '-g', Goal, '-t', 'halt', 'mwj.pl', '--', 'child'],
         [process(PID)]
     ),
-    
+
     mwj_child_time_limit(LimitSeconds),
     catch(
         call_with_time_limit(LimitSeconds, process_wait(PID, _)),
@@ -260,6 +263,7 @@ run_stateless_child_from_file(InputFile, OutputFile) :-
 %          retain the container.
 %
 stop(_Request) :-
+    state_mode(all),  % do not stop unless all modes available
     format('Content-type: text/plain~n~n'),
     format('Stopping server...~n'),
     flush_output,
