@@ -102,7 +102,7 @@ server(Port) :-
 %     % Start Prolog and load a MeTTa script:
 %     $ swipl mwj.pl MyAtomSpace.metta
 %
-:- 
+mwj_init :- 
    % Set relative working directory, default to .
    assertz(working_dir(".")),
    assertz(state_mode(all)),
@@ -163,25 +163,16 @@ metta(Request) :-
 %
 metta_stateless(Request) :-
     http_read_data(Request, Body, [to(string)]),
-    
-    % Use temp file for large input instead of command line
-    tmp_file(input, InputFile),
-    tmp_file(output, OutputFile),
-    
-    % Write input to file
-    open(InputFile, write, InStream),
-    write(InStream, Body),
-    close(InStream),
-    
-    % Build the goal string
-    format(atom(Goal), 'run_stateless_child_from_file("~w", "~w")', [InputFile, OutputFile]),
-    
-    % Spawn the process with increased stack
+
+    % Single-threaded/simple path: send request via stdin, read response via stdout.
     process_create(
         path(swipl),
-        ['--stack-limit=2g', '-g', Goal, '-t', 'halt', 'mwj.pl', '--', 'child'],
-        [process(PID)]
+        ['--stack-limit=2g', '-q', '-g', 'run_stateless_child_from_pipe', '-t', 'halt', 'mwj.pl', '--', 'child'],
+        [process(PID), stdin(pipe(ChildIn)), stdout(pipe(ChildOut))]
     ),
+
+    write(ChildIn, Body),
+    close(ChildIn),
 
     mwj_child_time_limit(LimitSeconds),
     catch(
@@ -193,30 +184,20 @@ metta_stateless(Request) :-
         )
         ),
 
-    % Wait for child process to complete
-    %process_wait(PID, _Status),
-    
-    % Read output from file
-    (exists_file(OutputFile) ->
-        read_file_to_string(OutputFile, Output, []),
-        delete_file(OutputFile),
-        delete_file(InputFile)
-    ;
-        Output = '{"error": "MeTTa query failed"}'
-    ),
+    read_string(ChildOut, _, Output0),
+    close(ChildOut),
+    (Output0 == "" -> Output = '{"error": "MeTTa query failed"}' ; Output = Output0),
     
     % Return child's response
     format('Content-type: application/json~n~n'),
     write(Output).
 
-%!  run_stateless_child_from_file(+InputFile, +OutputFile) is det.
+%!  run_stateless_child_from_pipe is det.
 %
-%   Child process reads input from file, writes output to file.
-%   Better for large inputs.
+%   Child process reads input from stdin and writes output to stdout.
 %
-run_stateless_child_from_file(InputFile, OutputFile) :-
-    % Read input
-    read_file_to_string(InputFile, Body, []),
+run_stateless_child_from_pipe :-
+    read_string(user_input, _, Body),
     
      % Temporary priming query for debug
     with_output_to(string(_), ( process_metta_string('!(+ 0 0)', _) ) ),
@@ -232,10 +213,7 @@ run_stateless_child_from_file(InputFile, OutputFile) :-
     maplist(swrite, Result, ResultR),
     maplist(swrite, StateDump, ResultR2),
     
-    % Write to output file
-    open(OutputFile, write, OutStream),
-    format(OutStream, '~w~n~w~n', [ResultR, ResultR2]),
-    close(OutStream),
+    format('~w~n~w~n', [ResultR, ResultR2]),
     
     % Child exits
     halt.
@@ -282,5 +260,5 @@ stop(_Request) :-
 :- (current_prolog_flag(argv, Args), memberchk('child', Args) -> 
         true  % Child mode - don't start new server
     ;   
-        server(5001), thread_get_message(_)  % Parent mode - start server
+        mwj_init, server(5001), thread_get_message(_)  % Parent mode - start server
    ).
