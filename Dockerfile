@@ -45,7 +45,7 @@ RUN pip3 install --no-cache-dir --break-system-packages janus-swi
 
 # 👇 PETTA INSTALL
 # Clone PeTTa repository directly into /PeTTa
-RUN git clone https://github.com/patham9/PeTTa.git /PeTTa \
+RUN git clone https://github.com/trueagi-io/PeTTa.git /PeTTa \
  && git -C /PeTTa checkout --detach dec4505f33aaac266aefbc469f2cf85400c5a455
 COPY mwj.pl /PeTTa/src
 
@@ -59,7 +59,8 @@ RUN apt-get update \
       gfortran \
       libgflags-dev \
  && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 --branch main https://github.com/facebookresearch/faiss.git
+RUN git clone https://github.com/facebookresearch/faiss.git \
+ && git -C /PeTTa/faiss checkout --detach 9cbc8da28efb865d9f8fed2f20ccf80ca2db0d20
 WORKDIR /PeTTa/faiss
 RUN cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=OFF -DBUILD_SHARED_LIBS=OFF
 RUN cmake --build build --config Release --parallel
