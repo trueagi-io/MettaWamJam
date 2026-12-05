@@ -29,12 +29,14 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 # -----------------------------------------
 
 # 👇 PATHMAP INSTALL
-RUN git clone --depth 1 --branch master https://github.com/Adam-Vandervorst/PathMap.git /PathMap
+RUN git clone https://github.com/Adam-Vandervorst/PathMap.git /PathMap \
+ && git -C /PathMap checkout --detach 43985299b221f062225f2dc77a5a20543bd3a564
 WORKDIR /PathMap
 RUN RUSTFLAGS="-C target-cpu=native" cargo build --release
 
 # 👇 MORK INSTALL
-RUN git clone --depth 1 --branch main https://github.com/trueagi-io/MORK.git /MORK
+RUN git clone https://github.com/trueagi-io/MORK.git /MORK \
+ && git -C /MORK checkout --detach 4cef6f77c9712ddeef0d55ae751d249f89385e9c
 WORKDIR /MORK/kernel
 RUN RUSTFLAGS="-C target-cpu=native" cargo build --release
 
@@ -43,7 +45,8 @@ RUN pip3 install --no-cache-dir --break-system-packages janus-swi
 
 # 👇 PETTA INSTALL
 # Clone PeTTa repository directly into /PeTTa
-RUN git clone --depth 1 --branch main https://github.com/patham9/PeTTa.git /PeTTa
+RUN git clone https://github.com/trueagi-io/PeTTa.git /PeTTa \
+ && git -C /PeTTa checkout --detach dec4505f33aaac266aefbc469f2cf85400c5a455
 COPY mwj.pl /PeTTa/src
 
 # 👇 Install facebook research Faiss, contains several methods for similarity search.
@@ -56,7 +59,8 @@ RUN apt-get update \
       gfortran \
       libgflags-dev \
  && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 --branch main https://github.com/facebookresearch/faiss.git
+RUN git clone https://github.com/facebookresearch/faiss.git \
+ && git -C /PeTTa/faiss checkout --detach 9cbc8da28efb865d9f8fed2f20ccf80ca2db0d20
 WORKDIR /PeTTa/faiss
 RUN cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=OFF -DBUILD_SHARED_LIBS=OFF
 RUN cmake --build build --config Release --parallel
